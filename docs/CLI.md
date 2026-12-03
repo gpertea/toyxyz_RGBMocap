@@ -33,7 +33,9 @@ are available under `models list --workflow vidihand2`. [ViDiHand2 guide](FIRST_
 Without `--project`, reconstruction uses the desktop's default project
 location. An existing workspace must match the source video. `--start` and
 `--end` use source-video seconds. `--rife` enables interpolation for eligible
-lower-frame-rate input. See `reconstruct --help` for model, correction and
+lower-frame-rate input. `--fps-mode original` keeps the source frame rate;
+see [Camera estimation](#camera-estimation-and-rotation-refinement). See
+`reconstruct --help` for model, correction and
 compute options. Omitted options use saved project settings, saved user
 defaults or built-in defaults, as applicable.
 
@@ -80,9 +82,16 @@ the marker time and repeat `--sam31-point X Y` for normalized image points.
 
 ## Camera estimation and rotation refinement
 
-CLI reconstruction uses the standard 30 fps workflow. In the desktop app,
-choose [Original FPS](USER_GUIDE.md#motion-fps) to reconstruct at the source
-rate. CLI export follows the sample rate of the selected prepared take.
+CLI reconstruction uses the standard 30 fps workflow by default. For ExMR and
+FlowHMR, `--fps-mode original` reconstructs on the source frame grid, the same
+as [Original FPS](USER_GUIDE.md#motion-fps) in the desktop app, with the same
+model, frame-rate and constant-frame-rate limits. It cannot be combined with
+`--rife`. Each mode keeps its own results in the workspace: an explicit
+`--fps-mode` selects that mode's result, or prepares a new one, and becomes the
+model's active mode. Other-mode results are kept. Without `--fps-mode`, an
+existing workspace reopens the mode saved for the model. A new project uses
+30 fps. Run PromptHMR at Original FPS in the desktop app. CLI export follows
+the sample rate of the selected prepared take.
 
 For FlowHMR, `--camera static` or `--camera-interval -1` skips VGGT-Omega.
 Use `--camera-interval 0` for automatic moving-camera sampling, or select

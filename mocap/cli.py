@@ -51,6 +51,9 @@ def parser():
     rec.add_argument('--smoothing', action=argparse.BooleanOptionalAction)
     rec.add_argument('--correction', action=argparse.BooleanOptionalAction)
     rec.add_argument('--rife', action=argparse.BooleanOptionalAction)
+    rec.add_argument('--fps-mode', choices=('default', 'original'),
+                     help='Motion FPS: the 30 fps working clip (default) or the source frame grid (original; ExMR and FlowHMR). '
+                          'Omitted: the mode saved for this model in the workspace.')
     rec.add_argument('--find-person', action='store_true', help='Run the Default person tracker and use its checked people.')
     rec.add_argument('--person', type=int, action='append', help='Select a found person ID. Repeat to select more people.')
     rec.add_argument('--find-only', action='store_true', help='Save the found people without reconstructing.')

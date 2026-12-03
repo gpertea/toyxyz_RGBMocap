@@ -13,6 +13,7 @@ from .compute_policy import MODES as COMPUTE_MODES
 from .correction_settings import MODES, PRESETS, correction_options, effective_options
 from .exmr_options import options as exmr_options
 from .local_choices import saved
+from .motion_fps import DEFAULT, ORIGINAL, original_unavailable, saved_mode
 from .motion_tools import MOTION_TOOLS, RESULTS, base_result, has_handflow, result_is_current, result_kind, result_options, selected_export
 from .paths import PROJECTS, ROOT
 from .people_store import load_people, root_for, safe_child, save_people
@@ -77,7 +78,7 @@ def reconstruction_result(args, project, **result):
     return dict(project=str(project), model=args.model, **result)
 
 
-def requested_workspace(path, video, model):
+def requested_workspace(path, video, model, fps_mode=DEFAULT):
     """Validate the source before prepare can reuse a cached working clip."""
     if path is None:
         from .video import probe
@@ -97,7 +98,7 @@ def requested_workspace(path, video, model):
     record = workspace.read(root)
     original = Path(record['source']['path']).resolve()
     managed = workspace.media_path(root, record).resolve()
-    path = workspace.model_project(root, model, record, fps_mode='default')
+    path = workspace.model_project(root, model, record, fps_mode=fps_mode)
     settings = manifest(path) if (path / 'project.json').is_file() else {}
     scene = root_for(path, settings) if settings else path
     scene_state = manifest(scene) if scene != path else settings
@@ -248,6 +249,22 @@ def one_event(events, name):
     raise WorkerError(f'Worker completed without the required {name} event.')
 
 
+def chosen_fps_mode(args, root, video):
+    """An explicit --fps-mode wins; otherwise reopen the mode saved for this model, as the desktop does."""
+    mode = args.fps_mode
+    if mode is None:
+        saved_root = root is not None and (root / 'project.json').is_file()
+        mode = saved_mode(workspace.read(root).get('models', {}).get(args.model, {})) if saved_root else DEFAULT
+    if mode == ORIGINAL:
+        if args.rife:
+            raise ValueError('--rife applies to 30 fps (Default) mode. Use --fps-mode default or omit --rife.')
+        from .video import probe
+        reason = original_unavailable(args.model, probe(video, include_rate=True)['rate'])
+        if reason:
+            raise ValueError(reason)
+    return mode
+
+
 def reconstruct(args, report):
     from .scene_floor import ensure_config, save_config
     from .offline_jobs import DEDICATED, reconstruct as reconstruct_dedicated
@@ -259,6 +276,8 @@ def reconstruct(args, report):
     if args.model in DEDICATED:
         if args.find_only:
             raise ValueError('This model tracks people as part of reconstruction.')
+        if args.fps_mode == ORIGINAL:
+            raise ValueError('--fps-mode original applies to ExMR and FlowHMR in the CLI. Use the desktop app for PromptHMR.')
         return reconstruct_dedicated(args, video, report)
     if args.find_only:
         args.find_person = True
@@ -272,9 +291,10 @@ def reconstruct(args, report):
         raise ValueError('--person requires --find-person.')
     if args.person and any(person < 1 for person in args.person):
         raise ValueError('Person IDs start at 1.')
-    workspace_path, settings, offset = requested_workspace(args.project, video, args.model)
+    workspace_path, settings, offset = requested_workspace(args.project, video, args.model, args.fps_mode)
+    fps_mode = chosen_fps_mode(args, workspace_path, video)
     if workspace_path is not None and settings and not args.find_person:
-        active = workspace.model_project(workspace_path, args.model, fps_mode='default')
+        active = workspace.model_project(workspace_path, args.model, fps_mode=fps_mode)
         if (root_for(active) / 'people.json').is_file():
             raise ValueError('This workspace uses found people. Include --find-person to reconstruct them.')
         if not preferences(active)['checked']:
@@ -293,7 +313,7 @@ def reconstruct(args, report):
     exmr, correction, compute = chosen_settings(args, settings)
     corrected = args.correction if args.correction is not None else (settings or {}).get('pipeline', {}).get('result', 'corrected_initial').startswith('corrected_')
     kind = result_kind(correction=corrected)
-    interpolation = args.rife if args.rife is not None else bool((settings or {}).get('interpolation'))
+    interpolation = fps_mode == DEFAULT and (args.rife if args.rife is not None else bool((settings or {}).get('interpolation')))
     stages, kind, flow = stage_settings(args, settings or {}, corrected)
     discovery = ['people' if args.tracker == 'default' else 'sam31_people'] if args.find_person else []
     if args.find_only:
@@ -317,7 +337,7 @@ def reconstruct(args, report):
         if recipe(True, probe(video)['fps']) and not ready(model):
             absent.append(model.name)
     if args.dry_run:
-        plan = {'dry_run': True, 'model': args.model, 'result': kind, 'range_seconds': [first, last],
+        plan = {'dry_run': True, 'model': args.model, 'result': kind, 'range_seconds': [first, last], 'fps_mode': fps_mode,
                 'project': str(workspace_path) if workspace_path else None,
                 'stages': ['prepare', *discovery, *(['person'] if discovery and not args.find_only else []),
                            *[stage for stage in stages if stage != 'track' or not discovery]],
@@ -330,7 +350,8 @@ def reconstruct(args, report):
     env = environment(compute, exmr, flow)
     jobs = video_jobs(video, first, last, args.model, discovery or stages,
                      result=None if discovery else kind, correction=correction,
-                     workspace=workspace_path, interpolation=interpolation, people_options=people_options)
+                     workspace=workspace_path, interpolation=interpolation, people_options=people_options,
+                     fps_mode=fps_mode)
     project = run_jobs(jobs, None, env, report)
     if not discovery:
         return reconstruction_result(args, project, result=kind)
