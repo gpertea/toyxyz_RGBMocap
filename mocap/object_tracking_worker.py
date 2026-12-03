@@ -12,6 +12,9 @@ from .object_tracks import MAX_FRAMES, pose_points_ready
 from .paths import MODELS, ROOT
 
 
+MOSE3_SETUP_COMMAND = 'Setup_MoSE3.cmd' if os.name == 'nt' else './setup_mose3.sh'
+
+
 def runtime_root():
     return Path(os.environ.get('RGB_MOCAP_TRACK_RUNTIME', ROOT)).resolve()
 
@@ -20,7 +23,7 @@ def mose3_assets():
     source = Path(os.environ.get('RGB_MOCAP_MOSE3_SOURCE', ROOT / 'third_party' / 'MoSE3')).resolve()
     weights = Path(os.environ.get('RGB_MOCAP_MOSE3_WEIGHTS', MODELS / 'mose3')).resolve()
     if not (source / 'mose3' / 'models' / 'mose3.py').is_file():
-        raise ValueError(f'MoSE3 source is missing at {source}. Close RGB MoCap and run Setup_MoSE3.cmd, '
+        raise ValueError(f'MoSE3 source is missing at {source}. Close RGB MoCap and run {MOSE3_SETUP_COMMAND}, '
                          'or check RGB_MOCAP_MOSE3_SOURCE if you use a custom source folder.')
     if not all((weights / name).is_file() for name in ('model.safetensors', 'config.json')):
         raise ValueError('MoSE3 files are missing. Open FlowHMR > Model Manager and download the optional MoSE3 model.')

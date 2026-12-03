@@ -23,8 +23,8 @@ from mocap.video import frame_at_time, frame_time, prepare as prepare_video, pro
 from mocap.video_preview import preview_timing
 
 
-@unittest.skipUnless(os.name == 'nt' and shutil.which('ffmpeg') and shutil.which('ffprobe'),
-                     'Needs the Windows video tools')
+@unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),
+                     'Needs ffmpeg and ffprobe')
 class VideoStreamEndTests(unittest.TestCase):
     def setUp(self):
         folder = TemporaryDirectory()

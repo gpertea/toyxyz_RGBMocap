@@ -13,8 +13,8 @@ from mocap.project_workspace import model_project
 from mocap.video import original_timing, prepare, prepare_people_clip, probe
 
 
-@unittest.skipUnless(os.name == 'nt' and shutil.which('ffmpeg') and shutil.which('ffprobe'),
-                     'Needs the Windows video tools')
+@unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),
+                     'Needs ffmpeg and ffprobe')
 class OriginalFpsTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

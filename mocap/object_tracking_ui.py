@@ -432,9 +432,10 @@ class ObjectTrackingDialog(QDialog):
     def start(self, stage):
         self.pause()
         try:
-            exe = runtime_root() / 'runtime_exmr' / 'python.exe'
+            from .runtime_registry import INSTALL_COMMAND, managed_python
+            exe = managed_python(runtime_root(), 'exmr')
             if not exe.is_file():
-                raise ValueError('The ExMR runtime is missing. Run install.cmd before object tracking.')
+                raise ValueError(f'The ExMR runtime is missing. Run {INSTALL_COMMAND} before object tracking.')
             if stage == 'mask':
                 from .sam31_runtime import location
                 location(runtime_root())

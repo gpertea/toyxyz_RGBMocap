@@ -303,7 +303,8 @@ class ModelsDialog(QDialog):
             note.setWordWrap(True)
             self.workflow_panel.addWidget(note)
         if key == 'flowhmr':
-            note = QLabel('MoSE3 is optional for Track Object. Close RGB MoCap and run Setup_MoSE3.cmd '
+            from .object_tracking_worker import MOSE3_SETUP_COMMAND
+            note = QLabel(f'MoSE3 is optional for Track Object. Close RGB MoCap and run {MOSE3_SETUP_COMMAND} '
                           'to install the source for ExMR Python. Auto Download handles both model files. '
                           'Review the CC BY-NC 4.0 weight terms before downloading.')
             note.setWordWrap(True)
