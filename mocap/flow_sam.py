@@ -23,12 +23,16 @@ def saved_options(project, state):
         if project.resolve().is_relative_to(root) and (root / 'people.json').is_file():
             options = json.loads((root / 'project.json').read_text(encoding='utf-8')).get('flow_options', options)
     result = {}
-    for key in ('fast_sam', 'sam_batch4', 'sam_gpu_crop', 'sam_hand_stride4', 'hamer'):
-        value = options.get(key, key!='hamer')
+    for key in ('fast_sam', 'sam_batch4', 'sam_gpu_crop', 'sam_hand_stride4', 'hamer', 'export_mhr'):
+        value = options.get(key, key not in ('hamer', 'export_mhr'))
         if not isinstance(value, bool):
             raise ValueError('Invalid FlowHMR setting: '+key+'; expected on or off')
         result[key] = value
     if result['hamer']:result.update(fast_sam=True,sam_hand_stride4=True)
+    if result['export_mhr']:
+        if not result['fast_sam']:
+            raise ValueError('Native MHR export requires Fast SAM.')
+        result['sam_hand_stride4'] = False
     return result
 
 

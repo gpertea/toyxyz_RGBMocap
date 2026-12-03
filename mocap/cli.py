@@ -73,6 +73,8 @@ def parser():
                      help='Use lower-memory VGGT-Omega for FlowHMR or MAMMA automatic cameras (on by default).')
     for option in ('--fast-sam', '--hamer', '--htd', '--footmr', '--handflow'):
         rec.add_argument(option, action=argparse.BooleanOptionalAction)
+    rec.add_argument('--export-mhr', action='store_true',
+                     help='Save native body and dense independent hand estimates from the Fast SAM pass (FlowHMR).')
     camera_refinement_flag(rec, 'Save the background camera refinement preference (FlowHMR / ExMR).')
     correction_flags(rec)
 

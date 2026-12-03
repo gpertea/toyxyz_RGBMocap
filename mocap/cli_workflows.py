@@ -75,6 +75,15 @@ def reconstruction_result(args, project, **result):
         background = {**view.get('camera_background', {}), args.model: args.refine_camera_rotation}
         workspace.set_active(root, args.model, view={**view, 'camera_background': background})
         result['refine_camera_rotation'] = args.refine_camera_rotation
+    if getattr(args, 'export_mhr', False):
+        from .flow_mhr_export import FILENAME
+        exports = [Path(take) / FILENAME for take in result.get('takes', [project])]
+        if not all(path.is_file() for path in exports):
+            raise WorkerError('The requested native MHR track was not saved.')
+        if 'takes' in result:
+            result['mhr_tracks'] = [str(path) for path in exports]
+        else:
+            result['mhr_track'] = str(exports[0])
     return dict(project=str(project), model=args.model, **result)
 
 
@@ -166,6 +175,7 @@ def environment(compute, settings=None, flow=None):
         names = dict(camera_interval='INTERVAL', fast_sam='FAST_SAM', sam_batch4='BATCH4',
                      sam_gpu_crop='GPU_CROP', sam_hand_stride4='HAND_STRIDE4', hamer='HAMER', vggt_opt='VGGT_OPT')
         env.update({'RGB_MOCAP_FLOW_' + name: str(int(flow[key])) for key, name in names.items()})
+        env['RGB_MOCAP_FLOW_EXPORT_MHR'] = str(int(flow.get('export_mhr', False)))
     return env
 
 
@@ -208,6 +218,10 @@ def stage_settings(args, state, corrected):
         for key in ('fast_sam', 'hamer', 'vggt_opt'):
             if getattr(args,key) is not None:
                 flow[key] = getattr(args,key)
+        if getattr(args, 'export_mhr', False):
+            if not flow['fast_sam']:
+                raise ValueError('--export-mhr requires Fast SAM.')
+            flow['export_mhr'] = True
     return MOTION_TOOLS[model].stages(correction=corrected), result_kind(correction=corrected), flow
 
 def missing_models(stages, tool=None):
@@ -270,6 +284,8 @@ def reconstruct(args, report):
     from .offline_jobs import DEDICATED, reconstruct as reconstruct_dedicated
 
     check_camera_refinement(args)
+    if getattr(args, 'export_mhr', False) and (args.model != 'flowhmr' or args.find_only):
+        raise ValueError('--export-mhr requires FlowHMR reconstruction with Fast SAM.')
     if getattr(args, 'gravity', None) is not None and args.model != 'prompthmr':
         raise ValueError('--gravity applies to PromptHMR.')
     video = args.video.resolve(strict=True)
@@ -344,6 +360,8 @@ def reconstruct(args, report):
                 'takes_deferred': bool(discovery), 'missing_models': absent}
         if args.refine_camera_rotation is not None:
             plan['refine_camera_rotation'] = args.refine_camera_rotation
+        if getattr(args, 'export_mhr', False):
+            plan['export_mhr'] = True
         return plan
     if absent:
         raise ValueError('Prepare these models in Model Manager: ' + ', '.join(absent))

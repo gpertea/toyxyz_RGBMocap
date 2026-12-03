@@ -135,4 +135,7 @@ def worker_request(stage, args):
 def run_worker(stage, args, env, report):
     with worker_request(stage, args) as arguments:
         command = worker_command(stage, *arguments)
+        ## isolated workers ignore the parent's PYTHONDONTWRITEBYTECODE
+        if '-B' not in command[:4]:
+            command.insert(1, '-B')
         return run_process(command, stage, env, report, env['RGB_MOCAP_RESOURCE_SAFETY'] == '1')

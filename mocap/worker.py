@@ -186,6 +186,9 @@ def main() -> int:
                 manifest['flow_options']['vggt_opt'] = (enabled(manifest['flow_options']) if vggt_opt is None else vggt_opt == '1')
                 manifest['flow_options']['hamer']=os.environ.get('RGB_MOCAP_FLOW_HAMER','0')=='1'
                 if manifest['flow_options']['hamer']:manifest['flow_options'].update(fast_sam=True,sam_hand_stride4=True)
+                manifest['flow_options'].pop('export_mhr', None)
+                if os.environ.get('RGB_MOCAP_FLOW_EXPORT_MHR') == '1':
+                    manifest['flow_options']['export_mhr'] = True
             if args.motion_tool=='exmr':
                 from .exmr_options import options
                 manifest['exmr_options']=options(json.loads(os.environ.get('RGB_MOCAP_EXMR_OPTIONS','{}')))

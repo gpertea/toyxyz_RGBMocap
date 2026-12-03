@@ -190,10 +190,16 @@ def identity(project,stage):
         for name in ('network/hymotion_mmdit_for_v2m.py','network/token_refiner.py','network/mmdit/query_batched_attention.py'):
             code[name]=code_hash(UPSTREAM/'FlowHMR/flowhmr'/name)
     if stage=='flow_features':
-        from .flow_sam import saved_fast_sam, source_identity, acceleration_options
-        code['sam_source']=source_identity(saved_fast_sam(project,state))
+        from .flow_sam import saved_options, source_identity, acceleration_options
+        sam_settings = saved_options(project, state)
+        code['sam_source']=source_identity(sam_settings['fast_sam'])
         code['sam_acceleration']=acceleration_options(project,state)
         code['hamer_boxes']=hamer
+        if sam_settings['export_mhr']:
+            code['native_mhr'] = {name: sha256(ROOT / 'mocap' / name) for name in (
+                'flow_backend.py', 'flow_sam.py', 'flow_fast_sam.py',
+                'flow_sam_batch.py', 'flow_mhr_export.py',
+            )}
     if stage=='flowhmr' and hamer:code['hamer']=hamer_identity()
     import torch
     signature = dict(version=VERSION,stage=stage,inputs=files,camera_interval=selected if stage=='flow_camera' else None,
@@ -283,11 +289,16 @@ def features(project, emit, camera_intrinsics):
 
 def _features(project, emit, low_memory, camera_intrinsics):
     import cv2, torch
-    from .flow_sam import build_extractor, saved_fast_sam, acceleration_options
+    from .flow_sam import build_extractor, saved_options, acceleration_options
     state=json.loads((project/'project.json').read_text(encoding='utf-8'));n=state['frames']
     from .motion_fps import first_second
     placement_frames=first_second(state)
-    with np.load(project/'tracking.npz',allow_pickle=False) as data:boxes=data['boxes'].copy()
+    settings = saved_options(project, state)
+    mhr_records = [] if settings['export_mhr'] else None
+    with np.load(project/'tracking.npz',allow_pickle=False) as data:
+        boxes = data['boxes'].copy()
+        if mhr_records is not None:
+            observed = data['observed'].copy()
     if boxes.shape!=(n,4):raise ValueError('Tracking and video frame counts differ')
     if camera_intrinsics is None:
         focal = math.hypot(state['width'], state['height'])
@@ -296,7 +307,7 @@ def _features(project, emit, low_memory, camera_intrinsics):
     else:
         k = np.asarray(camera_intrinsics, dtype=np.float32)
         emit('info', message='Using shared VGGT-Omega intrinsics for FlowHMR SAM features and placement.')
-    fast=saved_fast_sam(project,state)
+    fast=settings['fast_sam']
     options=acceleration_options(project,state)
     from .model_session import acquire, model_key
     from .models import BY_KEY
@@ -330,7 +341,7 @@ def _features(project, emit, low_memory, camera_intrinsics):
         from .batch_prefetch import batch_source
         with batch_source(cpu_batches(), batch_bytes=batch_size*state['width']*state['height']*3) as batches:
             for begin,count,images in batches:
-                if any(options.values()):
+                if any(options.values()) or mhr_records is not None:
                     batch_limit = min(batch_limit,current_batch_size(n,state['width'],state['height'],
                         enabled=options['sam_batch4'],low_memory=low_memory,gpu_crops=options['sam_gpu_crop']))
                     captured=[] if hand_boxes is not None else None
@@ -338,7 +349,8 @@ def _features(project, emit, low_memory, camera_intrinsics):
                         torch.from_numpy(k[None]), gpu_crops=options['sam_gpu_crop'], placement=begin<placement_frames,
                         limit=batch_limit,emit=emit,
                         hand_indices=(hand_samples[(hand_samples>=begin)&(hand_samples<begin+count)]-begin).tolist() if options['sam_hand_stride4'] else None,
-                        **({'hand_boxes':captured} if captured is not None else {}))
+                        **({'hand_boxes':captured} if captured is not None else {}),
+                        **({'mhr_records':mhr_records} if mhr_records is not None else {}))
                     if hand_boxes is not None:hand_boxes[begin:begin+count]=np.concatenate(captured)
                 else:
                     token, outputs = extract_tokens(extractor, images[0], boxes[begin:begin+1],
@@ -371,6 +383,9 @@ def _features(project, emit, low_memory, camera_intrinsics):
         finally:temporary.unlink(missing_ok=True)
     save_tensor(project/'flow_tokens.pt',tokens)
     atomic_json(project/'flow_placement.json',dict(camera_pelvis=anchors,intrinsics=k.tolist(),method='Constant X/Z placement from SAM MHR70 pelvis; native FlowHMR height and motion retained'))
+    if mhr_records is not None:
+        from .flow_mhr_export import write_export
+        write_export(project, state, mhr_records, k, observed)
     return project/'flow_tokens.pt'
 
 
@@ -463,6 +478,7 @@ def run_stage(project,stage,result,emit,force=False):
     if absent:raise ValueError('Open FlowHMR Model Manager and prepare: '+', '.join(m.name for m in absent))
     state=json.loads((project/'project.json').read_text(encoding='utf-8'))
     signature=identity(project,stage)
+    mhr = stage == 'flow_features' and 'native_mhr' in signature['code']
     if stage == 'flowhmr' and selected != -1:
         _require_feature_intrinsics(project, _moving_camera_intrinsics(root, root_state))
     receipt_path=project/(stage+'_receipt.json');pending=project/(stage+'_pending.json')
@@ -478,6 +494,9 @@ def run_stage(project,stage,result,emit,force=False):
                 from .result_artifacts import artifacts_current
                 cached=current(project,'initial') and artifacts_current(project,'initial')
             if cached and stage=='flowhmr':validate_motion(load_tensor(project/'hmr4d_results.pt'),state['frames'])
+            if cached and mhr:
+                from .flow_mhr_export import FILENAME
+                cached = FILENAME in receipt['outputs']
         except Exception:cached=False  # A damaged cached tensor must recover without AI inference.
     if stage=='flowhmr' and not force:
         from .flow_placement import prediction_current,ensure
@@ -509,6 +528,9 @@ def run_stage(project,stage,result,emit,force=False):
     outputs=[output.name]
     if stage=='flow_camera' and root!=project:outputs.append('flow_camera_sources.json')
     if stage=='flow_features':outputs.append('flow_placement.json')
+    if mhr:
+        from .flow_mhr_export import FILENAME
+        outputs.append(FILENAME)
     if stage=='flowhmr':outputs+=['flow_prediction.pt','initial_sources.json','flow_world.json']
     if hamer_enabled(project):
         if stage=='flow_features':outputs.append('flow_hand_boxes.npy')

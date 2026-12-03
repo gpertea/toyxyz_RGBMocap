@@ -82,9 +82,18 @@ CAMERA_ALIGNMENT_COMPAT = {
     "5eb2b7e0dd378767aab348bb318dfaf7a6ab198f1ef92ee63189e93c88d4d923": "feec558f7957911972a548ac104d45bee277ef91fe998486dc19d9c4f65df8d3",  # mesh_data.py
 }
 
+## the new export hooks are inactive in standard captures; opted-in captures also hash their actual code
+NATIVE_MHR_EXPORT_COMPAT = {
+    "3ce161d4c45d468c30bd47779a8da7fa155e8bc529a55cb284348cdc1db5fd12": "3ea4a9f384ef069acb2e92290597b10782ae020638b3eb419f7314b2056a3771",
+    "1d4b23ea797a13bcae545edf2c43c348d0d98db496323d2e3d997368dde8990d": "ac4bfaa4ce2ca1caed51e2a693a9c3c39f45dc07241ed9c0e2df7a127f52200f",
+    "9e708cc60c7285efb82e685182fd2b2e55d08b0c866148bc721c22f519be3faf": "f01b62a52011c3d4ce1f09280224e98ef420cf485af83d5ef9b7894d6b6ecae9",
+    "8185caa8d3b50167399d7a9ba00417d9f32d8254ff3086888361013691861c9a": "03f5c3521a2a3752d758076db0b5fb4aaf3674c37bbfe388e041dd6620950851",
+    "eb37d1fc03a18a3c02f3cc88d3cc76701e4999bc7ee5dc1298cce5131e7503a6": "a5ee44e928c4d278cf52b5115c66036dc321917807df26ba8c7d2b88ec38fcca",
+}
+
 def alias(digest):
     """Identity value of reviewed source bytes; any other digest is its own identity."""
-    for table in (CAMERA_ALIGNMENT_COMPAT, DEFAULT_VIDEO_PREPARATION, MODEL_LOCATION_ONLY,
+    for table in (NATIVE_MHR_EXPORT_COMPAT, CAMERA_ALIGNMENT_COMPAT, DEFAULT_VIDEO_PREPARATION, MODEL_LOCATION_ONLY,
                   PLATFORM_ONLY, DOWNLOAD_PROGRESS_ONLY, LOGGING_ONLY, POLICY_ONLY):
         if digest in table:
             digest = table[digest]

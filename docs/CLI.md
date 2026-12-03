@@ -96,7 +96,7 @@ the sample rate of the selected prepared take.
 For FlowHMR, `--camera static` or `--camera-interval -1` skips VGGT-Omega.
 Use `--camera-interval 0` for automatic moving-camera sampling, or select
 `1`, `2`, `5`, `10` or `30`. This sets the camera sample interval. Motion
-reconstruction still uses the full 30 fps working sequence.
+reconstruction uses all frames on the selected working grid.
 
 Use `--vggt-opt` or `--no-vggt-opt` to set the lower-memory VGGT-Omega camera
 path for FlowHMR and MAMMA. The built-in default is on. FlowHMR Static Camera
@@ -121,6 +121,29 @@ flag is omitted. On those commands, either flag overrides the saved choice
 for that output. An explicit preview flag also shows the camera in the 3D
 viewport. Blender bundles record accepted samples in `camera_report.json`.
 Camera centers, body motion, and the source camera files stay unchanged.
+
+## Native MHR capture data
+
+`reconstruct --model flowhmr --export-mhr` saves `flow_mhr.npz` in the
+prepared take during Fast SAM feature extraction. Omit the flag for the
+standard hand sampling and outputs. The opted-in run samples both hands on
+every working frame and reports the sidecar path as `mhr_track` in its JSON
+result, or `mhr_tracks` for a people scene.
+
+The sidecar contains the first-pass body pose, the 45 MHR shape and 28 scale
+coefficients, 127 joint positions and rotations, and SAM's camera translation
+and intrinsics. Camera-space points use OpenCV axes in metres. The app camera
+track remains in the same take's `flow_camera.npz`. Image points and hand
+crop boxes use working-image pixels. Hand columns are left then right, with
+21 landmarks in MediaPipe order. The left projection is unmirrored, while
+the hand pose coefficients retain the input convention of the right-hand
+head. These are independent estimates before hand fusion. A geometric
+validity mask describes sample, body-track, crop and depth coverage, and
+unusable hand geometry is marked NaN.
+
+The file records working frame numbers, timing, frame rate, project path and
+source SHA-256. With `--fps-mode original`, it also records the corresponding
+source frame numbers. The default conformed grid can repeat source pictures.
 
 ## Face, character and live output
 

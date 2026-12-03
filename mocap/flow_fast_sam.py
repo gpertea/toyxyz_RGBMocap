@@ -23,7 +23,8 @@ def merge_batches(batches):
     return merged
 
 
-def extract_batch(extractor, images, boxes, intrinsics, gpu_crops=False, placement=False, hand_indices=None, hand_boxes=None):
+def extract_batch(extractor, images, boxes, intrinsics, gpu_crops=False, placement=False,
+                  hand_indices=None, hand_boxes=None, mhr_records=None):
     import numpy as np
     import torch
     from sam_3d_body.sam_3d_body_estimator import prepare_batch, recursive_to
@@ -40,14 +41,17 @@ def extract_batch(extractor, images, boxes, intrinsics, gpu_crops=False, placeme
         raise ValueError('Hand sample indices must be sorted unique frame indices within this batch')
     sampled = sampled.astype(np.int64)
     sparse = len(sampled) != count
+    if mhr_records is not None and sparse:
+        raise ValueError('Native MHR export requires every hand frame.')
     estimator = extractor.estimator
     model = estimator.model
     body, hands = extractor._flow_fast_collectors
     body.clear()
     hands.clear()
+    native_boxes = [] if mhr_records is not None and hand_boxes is None else hand_boxes
 
     def prepare_hands(image, left, right, camera):
-        if hand_boxes is not None:hand_boxes.append(np.stack((left,right),axis=1).copy())
+        if native_boxes is not None:native_boxes.append(np.stack((left,right),axis=1).copy())
         selected = images if hand_indices is None else [images[i] for i in sampled]
         if hand_indices is not None:left, right = left[sampled].copy(), right[sampled].copy()
         if gpu_crops:
@@ -64,7 +68,22 @@ def extract_batch(extractor, images, boxes, intrinsics, gpu_crops=False, placeme
             right[i:i+1], cam_int=camera.clone()) for i, frame in enumerate(selected)])
         return recursive_to(left_batch, camera.device), recursive_to(right_batch, camera.device), flipped
 
+    hooks = []
     try:
+        if mhr_records is not None:
+            from .flow_mhr_export import decoder_fields, pack_batch
+            body_output, hand_output = [], []
+
+            def capture_body(_module, _inputs, result):
+                if not body_output:
+                    body_output.append(decoder_fields(result))
+
+            def capture_hands(_module, _inputs, result):
+                hand_output.append(decoder_fields(result, hand=True))
+
+            ## capture the first body prediction and mirrored hand batch before wrist/hand fusion
+            hooks.append(model.decoder.register_forward_hook(capture_body))
+            hooks.append(model.decoder_hand.register_forward_hook(capture_hands))
         with torch.no_grad(), open(os.devnull, 'w', encoding='utf-8') as quiet, contextlib.redirect_stdout(quiet):
             batch = merge_batches([prepare_batch(frame, estimator.transform, boxes[i:i+1],
                 cam_int=intrinsics) for i, frame in enumerate(images)])
@@ -80,6 +99,12 @@ def extract_batch(extractor, images, boxes, intrinsics, gpu_crops=False, placeme
         if (len(body) != 1 or len(body[0]) != count or len(hands) != bool(len(sampled))
                 or (len(sampled) and len(hands[0]) != len(sampled) * 2)):
             raise ValueError('Fast SAM returned incomplete body/hand features')
+        if mhr_records is not None:
+            if len(body_output) != 1 or len(hand_output) != 1 or len(native_boxes) != 1:
+                raise ValueError('Fast SAM returned incomplete native MHR geometry')
+            height, width = images[0].shape[:2]
+            mhr_records.append(pack_batch(body_output[0], hand_output[0], native_boxes[0],
+                                          intrinsics[0].numpy(), width, height))
         if not sparse:
             tokens = torch.stack([torch.cat((body[0][i,0],hands[0][i,0],hands[0][count+i,0]))
                                   for i in range(count)]).float().cpu()
@@ -98,5 +123,7 @@ def extract_batch(extractor, images, boxes, intrinsics, gpu_crops=False, placeme
             people = [dict(pred_keypoints_3d=joints[i], pred_cam_t=camera[i]) for i in range(count)]
         return tokens, people
     finally:
+        for hook in hooks:
+            hook.remove()
         body.clear()
         hands.clear()
