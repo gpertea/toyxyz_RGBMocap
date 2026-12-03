@@ -54,7 +54,7 @@ class FlowMhrExportTest(unittest.TestCase):
             self.assertEqual(target, take / FILENAME)
             with np.load(target, allow_pickle=False) as data:
                 np.testing.assert_equal(data['source_frame'], [24, 25])
-                np.testing.assert_allclose(data['source_time_seconds'], [11, 11 + 1/24])
+                np.testing.assert_allclose(data['source_time_seconds'], [1, 1 + 1/24])
                 np.testing.assert_equal(data['hand_valid'], [[True, False], [False, False]])
                 for key in HAND_EVIDENCE:
                     self.assertTrue(np.isnan(data[key][~data['hand_valid']]).all())
@@ -68,3 +68,16 @@ class FlowMhrExportTest(unittest.TestCase):
                     write_export(take, state, [record], self.k, [True] * 2)
             self.assertEqual(list(take.iterdir()), [target])
             self.assertEqual(previous, target.read_bytes())
+
+    def test_resampled_time_has_no_exact_source_frame(self):
+        metadata = SimpleNamespace(pose_info={'original_keypoint_info': {0: 'nose'}})
+        with tempfile.TemporaryDirectory() as root, patch.dict(sys.modules, {'sam_3d_body.metadata.mhr70': metadata}):
+            take = Path(root) / 'take'
+            take.mkdir()
+            (Path(root) / 'project.json').write_text(json.dumps({'time_offset': 10}))
+            state = dict(start=10.5, source_sha256='source', frames=2, workspace_root='..',
+                         fps=30, width=100, height=150)
+            output = write_export(take, state, [self.pack()], self.k, [True, True])
+            with np.load(output, allow_pickle=False) as data:
+                self.assertNotIn('source_frame', data)
+                np.testing.assert_allclose(data['source_time_seconds'], [.5, .5 + 1/30])

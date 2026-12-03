@@ -107,13 +107,14 @@ def write_export(project, state, records, k, observed):
     rate = saved_rate(state)
     mode = saved_mode(state)
     work = np.arange(n, dtype=np.int64)
-    times = float(state['start']) + work / float(rate)
+    offset = 0.0
+    if state.get('workspace_root'):
+        metadata = project / state['workspace_root'] / 'project.json'
+        offset = float(json.loads(metadata.read_text(encoding='utf-8')).get('time_offset', 0.0))
+    start = float(state['start']) - offset
+    times = start + work / float(rate)
     if mode == ORIGINAL:
-        offset = 0.0
-        if state.get('workspace_root'):
-            metadata = project / state['workspace_root'] / 'project.json'
-            offset = float(json.loads(metadata.read_text(encoding='utf-8')).get('time_offset', 0.0))
-        data['source_frame'] = round((float(state['start']) - offset) * rate) + work
+        data['source_frame'] = round(start * rate) + work
     names = pose_info['original_keypoint_info']
     data.update(schema_version=1, keypoint_names=np.asarray([names[i] for i in range(len(names))]),
                 keypoint_format='mhr70_body_head_unfused', camera_intrinsics=np.asarray(k),
