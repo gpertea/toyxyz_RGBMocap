@@ -19,8 +19,8 @@ def runtime_receipt():
     return receipt
 
 
-def location():
-    folder = ROOT / 'runtime_sam31'
+def location(root=ROOT):
+    folder = root / 'runtime_sam31'
     try:
         receipt = json.loads((folder / 'runtime.json').read_text(encoding='utf-8'))
         if (receipt != runtime_receipt()

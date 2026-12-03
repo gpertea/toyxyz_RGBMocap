@@ -24,7 +24,7 @@ inference again. Supported targets are **Mixamo FBX**, **VRM** and **PMX** human
 
 1. Prepare the source person's motion and apply any contact edits.
 2. Choose **File > Import Character...** and select the character file. It appears
-   at the origin in its rest pose, below the source people in the **People** list.
+   at the origin in its rest pose, below the source people in the **Track** tab.
 3. Right-click the character and choose **Retarget > [source person]**. The status
    bar shows processing progress. Play or scrub the timeline to review the result.
 4. Right-click the retargeted character and choose **Export Character...**, or
@@ -302,7 +302,7 @@ Saved Track Face data can accompany each checked Unreal Live Link person. Enable
 
 ### Set a neutral face
 
-Select a person in the **People** list, move the timeline to a frame where that
+Select a person in the **Track** tab, move the timeline to a frame where that
 person has open eyes and a relaxed mouth, then click **Set Neutral** beside
 **Track Face**. This corrects a persistent detected blink/open-mouth bias for
 that person. A fresh successful detection at the selected frame is required;
@@ -564,7 +564,10 @@ For ExMR, FlowHMR and GVHMR:
 
 1. Choose an **AI Motion Model**, then **File → Open Video**, or drop a video
    into the workspace.
-2. Optionally trim the timeline's **Video** track by dragging its ends.
+2. Optionally [trim the **Video** track](#trim-the-clip-from-the-timeline)
+   by dragging its edges or pressing `[` and `]` at the playhead. Both visible
+   endpoints are included. The video track sets the range even when
+   the source audio begins earlier or continues after the last video frame.
 3. Use **Model Manager** to prepare the selected model's files.
 4. For ExMR/FlowHMR/GVHMR with several people, use **Find person** and check
    who to reconstruct. MAMMA/PromptHMR track people during reconstruction.
@@ -582,7 +585,9 @@ To animate a character, follow [Character retargeting](#character-retargeting),
 then use **Export Character...** for FBX or, for PMX, VMD.
 
 **Open Project** restores saved results and settings. **Open Project Folder** opens
-their location. **Save Project As** (`Ctrl+Shift+S`) creates a new named project
+their location. **Open Recent Projects** reopens up to ten projects, including
+projects saved before reconstruction. The list is stored locally and available
+between processing jobs. **Save Project As** (`Ctrl+Shift+S`) creates a new named project
 folder at your chosen location and switches to that copy. It includes the video,
 motion, people and contact edits for every model, including all MAMMA input videos
 when present. Open its `project.json` to return to it. Each project manages
@@ -594,8 +599,8 @@ New ExMR/FlowHMR/GVHMR processing ranges stay under that model's `clips` folder;
 MAMMA and PromptHMR use their own inference/result generation folders. The previous project
 folder format is not migrated; open the original video to create a new project.
 Model weights remain in the app's model
-library. Trimming does not modify the original video. Processing uses a
-30 fps working clip; camera sampling does not reduce its motion frame count.
+library. Trimming preserves the original video. The default working clip runs
+at 30 fps. Camera sampling preserves the motion frame count.
 
 When reconstructing several people or visible takes with ExMR, FlowHMR or
 GVHMR, RGB MoCap processes the same stage for each actor in turn using one loaded
@@ -611,6 +616,21 @@ Automatic can overlap bounded CPU image preparation with GPU work when CPU/RAM
 headroom permits; Low Memory disables that prefetch. For measured worker-startup
 and feature-stage gains, see [resource modes and optimizations](PERFORMANCE.md).
 
+### Trim the clip from the timeline
+
+Move the playhead to the frame you want. Press `[` to set the start or `]`
+to set the end. The end includes the frame under the playhead. You can also
+set either boundary by dragging the edge of the **Video** track.
+
+Use `Alt+[` to restore the first frame on the timeline and `Alt+]` to restore
+the last frame. Each shortcut keeps the opposite boundary. **Reset Trim**
+restores both. Keyboard trimming pauses playback and keeps the playhead in place.
+
+The minimum trim length is four frames on a 30 fps timeline, eight at 60 fps
+and sixteen at 120 fps. If a requested trim would be shorter, the app limits
+how far the selected boundary can move. Playback and reconstruction use this
+range, and the input video stays intact.
+
 ### Appearance
 
 Choose **File > Settings...** to select **Dark** or **Light** and adjust
@@ -618,11 +638,48 @@ Choose **File > Settings...** to select **Dark** or **Light** and adjust
 text, buttons, and panels together. **Default** resets the choices to **Dark**
 and **100%**. Select **OK** to apply and save your choices immediately.
 
-### RIFE frame interpolation
+### Motion FPS
 
-**RIFE Frame Interpolation** is below the Movie Clip preview, next to **Find
-person** when that button is available. It starts off for new videos. Enable it
-to create a 30 fps working clip from a video below 30 fps before finding people
+The **Motion FPS** dropdown is below the Movie Clip preview, after the
+person tracker and before **RIFE Frame Interpolation**. In a narrow pane,
+the controls wrap onto additional rows.
+
+- **30 fps (Default)** uses the standard 30 fps reconstruction workflow.
+  Existing projects open in this mode unless they were saved in **Original FPS**.
+- **Original FPS** uses the source video frame grid for person detection,
+  reconstruction, motion correction, playback, character retargeting, and
+  export. ExMR and FlowHMR support up to 120 fps. PromptHMR supports up to
+  60 fps. The option requires constant frame rate input. Use **30 fps
+  (Default)** for variable-frame-rate video and for other models.
+
+When you change mode, RGB MoCap looks for a saved result for the selected
+model and trim. If the new mode has no matching result, use **Reconstruct 3D**.
+Each mode keeps its own results. A longer high-FPS trim contains more frames
+and may need to be shortened to fit the model's frame or memory limits.
+Select **Save Project As** to copy both modes and their saved results.
+
+Moving-camera tracks follow the motion timeline. In FlowHMR, **Every Frame**
+estimates the camera at every working frame. **Auto** may sample more sparsely
+and interpolate. In ExMR, SimpleVO estimates rotation every eight working frames
+and interpolates the rest. PromptHMR's moving-camera solver receives all working
+frames. GVHMR, MAMMA, GEM-X and ViDiHand2 keep their 30 fps workflows.
+
+BVH, FBX, Blender projects and preview videos use the motion's sample rate.
+Blender and Unreal bake preserve the motion samples and their timing.
+The 3D Viewport header shows the motion timeline rate. On a 60 Hz display,
+120 fps motion plays at its normal speed while the viewport draws the latest
+pose at the display cadence. Stepping through frames still reaches every pose.
+Live streaming follows the same timeline, dropping late display updates when
+the receiver or the workstation cannot keep up. For high-FPS live playback,
+[build the current Unreal sender](UNREAL_LIVE_LINK.md#build-the-sender-locally)
+or use the current Blender add-on. VMD keeps its 30 fps requirement, and Live Link
+Face CSV represents timing on its 30 fps timecode grid.
+
+### RIFE Frame Interpolation
+
+**RIFE Frame Interpolation** is below the Movie Clip preview, next to **Motion
+FPS**. It is available in **30 fps (Default)** mode and starts off for new
+videos. Enable it to create a 30 fps working clip from a video below 30 fps before finding people
 or reconstructing. Inputs at 30 fps or higher still use the standard converter.
 The original video and audio are preserved.
 
@@ -676,6 +733,97 @@ For ViDiHand2, use the regular Movie Clip and 3D Viewport. Select a camera mode,
 reconstruct the clip, and adjust the first camera pose with the viewport gizmo.
 **Apply Arm IK** works on saved results and **Auto Arm Length** fits a single
 pair of segment lengths shared by both arms across the take. [ViDiHand2 workflow](FIRST_PERSON_ARMS.md)
+
+### Object Tracking
+
+**Object tracking and object FBX export are experimental and may be removed
+in a future release.** Tracking accuracy is limited, and the estimated 3D
+depth and orientation can be unstable across frames.
+The tracker struggles with objects that appear small or move quickly in the video.
+
+Object tracking works on Windows with a reconstructed **FlowHMR** clip.
+It supports **Static Camera** and moving camera with **VGGT-Ω OPT**.
+The **Track** tab lists people, imported characters and
+then tracked objects. Use **Track Object** beside **Find person** after at
+least one person's 3D motion is ready. One clip can contain multiple objects.
+
+1. Install the optional SAM 3.1 runtime and weights using the
+   [SAM 3.1 setup guide](models/SAM31.md#setup). Close RGB MoCap and run
+   `Setup_MoSE3.cmd` from the app folder after the base installation. It uses
+   Git on PATH to fetch the pinned source into `third_party/MoSE3` and checks
+   that it imports in the existing ExMR runtime. Reopen RGB MoCap and choose
+   **Auto Download** on **MoSE3 / Object Tracking (Optional)** in
+   **FlowHMR > Model Manager** to verify or obtain its checkpoint and
+   configuration under `models/mose3`. You can also import the two files
+   separately. **Download All** skips the optional MoSE3 files.
+   `RGB_MOCAP_MOSE3_SOURCE` and `RGB_MOCAP_MOSE3_WEIGHTS` can point to other
+   folders. Review the [weight terms (CC BY-NC 4.0)](https://huggingface.co/mose3-tracker/MoSE3#license).
+2. Choose **Sphere**, **Rod** or **Box** and click one or more points inside
+   the object on a clear frame. Alt-click to add a red exclusion point on an
+   unwanted part of the mask. Add an include point or region on the same
+   frame to identify the target. Right-click either kind of SAM point to remove it.
+   Click **Track Mask** to run SAM 3.1. The mask appears automatically
+   and updates as you play or step through the clip. To correct it, choose
+   **SAM Points**, click the object on a problematic frame and track the mask
+   again. A short description or a Shift-drag box can improve propagation
+   when click-only tracking drops the object. The mask still respects the
+   include and exclusion points on the marked frame.
+3. The dialog switches to **MoSE3 Points** when the mask is ready. Place points
+   on the mask in a clear frame. For a **Sphere**, mark the center and up to
+   four optional surface points. For a **Rod**, mark the grip end and then the
+   far tip, followed by up to six optional points along the rod. For a **Box**,
+   mark three to eight visible corners or surface
+   features that do not lie on a single line. Add points on more frames as
+   needed. Right-click to undo the last point on the current frame.
+4. Click **Track 3D**. Progress and cancellation stay in the dialog. When it
+   completes, the object appears in the 3D viewport. Use **Add Object** to
+   track another object. Jobs run one at a time.
+5. The first working frame sets the initial size. If the object is hidden there,
+   select a clear frame and click **Size Reference**. Depth and box thickness
+   are estimates. Rod tracking estimates the long axis. The viewport
+   interpolates position and rotation between successful tracking frames.
+   It hides the object before the first and after the last successful frame.
+   Reopen a saved project to see the same interpolation without retracking.
+6. Right-click the object and choose **Edit Transform**. Drag the arrows to
+   move, the rings to rotate, the colored squares to scale individual axes,
+   or the center square to scale all axes equally. **OK** saves the local
+   offset for the complete track, **Cancel** discards the edit, and **Reset**
+   restores the automatic placement in the current edit.
+7. Select the object in **Track** to show its **L hand** and **R hand** contact
+   lanes in the main timeline. Choose a reconstructed person under **Contact with**
+   or use the object's **Contact** context menu. Edits are saved for that object
+   and person. Drag empty space to add an interval, drag its middle to move it,
+   or drag an edge to resize it. Delete removes the selected interval, and
+   Ctrl+Z / Ctrl+Y undo or redo an edit. **Reset Contacts** restores automatic
+   timing. The 3D viewport shows the selected pair's active contact points.
+   Select a person again to return to their foot, hand and body lanes.
+
+For a **Rod**, **Fit Rod to Hand** in the object menu uses its contact
+intervals to adjust the rod's depth and direction. On a one-person clip
+the app uses that person automatically. On a multi-person clip choose
+the person from **Contact** in the object menu. Automatic Rod intervals
+use the hand's position relative to the mask in the source video. Edit
+those intervals in the timeline to include or exclude frames from the fit.
+The fit blends in and out within the contact intervals. Turn off **Fit Rod
+to Hand** to view the original track with its transform offset.
+
+8. Right-click an object in **Track** and choose **Export Object FBX…**.
+   This exports one complete Sphere, Rod or Box mesh with its baked motion,
+   saved transform offset and enabled **Fit Rod to Hand** adjustment. The
+   exported animation uses the object's tracking frame rate and starts at
+   frame 1 of the tracked clip. FBX uses the same interpolation as the
+   viewport and holds the nearest valid pose outside the tracked interval.
+
+Check the imported object's placement and motion before using it in production.
+The project stores object tracks, masks and edits. The tracking window accepts
+up to 1,800 prepared frames per clip.
+
+For a moving camera, **Track 3D** uses the saved FlowHMR camera path and measures
+its translation scale using static background features and MoSE3 depth.
+Choose a clip with a visible background when the camera moves across the
+scene. The app reports a calibration error if it cannot separate camera
+translation from object motion reliably. Tracks from a moving camera store
+their working camera path for playback and rod hand fitting.
 
 ### Treadmill and walking-pad motion
 
@@ -1082,6 +1230,7 @@ Inspect the roll from the side with **Lock** on.
 | **Rename... / color square** | Right-click a row to rename it; click its square to change display color. The name is also used for FBX filenames and rig names. |
 | **Take selector** | Switch between a person's saved frame ranges. Each row shows whether the chosen motion result is ready or needs work. Long tracking gaps can create separate takes, and reconstructing a different trim can save an overlapping range. |
 | **Overlays / Bone Overlay** | Show video observations / source export bones. Bone Overlay is drawn above source meshes and imported characters. Display only. |
+| **Pixelate / Hide video** | Display only. Pixelate uses adjustable blocks in the Movie Clip, Camera Preview and source thumbnails. Hide video shows a notice and removes the thumbnails. The display choice is remembered locally. |
 | **View direction / Frame All** | Choose a camera direction / fit visible people in the 3D view. Left drag orbits, middle/right drag pans, wheel zooms. |
 | **Floor Grid / Correction Floor** | Show the gray zero-height reference grid / orange correction floor preview. Neither applies correction. |
 | **Motion Path / Follow Actor** | Show the person's path / move the viewing camera with the person. |
@@ -1090,7 +1239,15 @@ Inspect the roll from the side with **Lock** on.
 | **Timeline ruler / blue frame box** | Click or drag to seek. Track editing does not seek. Wheel zooms; middle drag or Shift+wheel pans. |
 | **Playback / frame number / speed** | Space plays/pauses; arrows step one frame, Shift+arrows one second. Enter a frame number to jump. Playback plays the video's audio when available. MAMMA uses the selected camera's audio. Playback speed affects preview only. |
 | **Loop** | Repeat the trimmed clip by default. Turn Loop off to play once and hold the last frame. Press Play after it stops to restart the clip. |
+| **Trim shortcuts** | `[` sets the start at the current frame. `]` sets the inclusive end. `Alt+[` and `Alt+]` reset their respective edges to the first or last frame on the timeline. |
 | **Timeline Frame All / Reset Trim** | Fit the full timeline / restore the full clip range. |
+
+For screen recording, these privacy controls apply only to the on-screen
+previews and source thumbnails. **Find person**, **Track Object** and
+**Reconstruct 3D** use unobscured frames from the source video or the clip
+prepared for processing. Tools that need points on the source image, such as
+the SAM 3.1 prompt dialog, can still show the original. **Export Preview**
+includes the original video and available source audio.
 
 ExMR/FlowHMR/GVHMR process checked people independently; MAMMA and PromptHMR
 reconstruct people together from their respective inputs. Results are shown in a shared scene.
@@ -1103,7 +1260,7 @@ Relative depth and contacts between people are estimates; collision avoidance is
 
 1. Download the [RGB MoCap Bone Stream ZIP](../blender_addon/rgbmocap_bone_stream.zip?raw=1). In Blender 4.5 or later, open **Edit > Preferences > Add-ons**. If you previously installed the single-file build, remove that add-on before installing the ZIP.
 2. Open the menu in the upper-right corner of **Add-ons**, choose **Install from Disk**, select the ZIP, and enable **RGB MoCap Bone Stream**. Keep the ZIP intact for installation.
-3. In RGB MoCap, open a project with prepared offline motion. In the left **Stream** tab, choose **Blender** and check the people to send. The default target is **None**. The Stream checkboxes are separate from the People tab's visibility checkboxes.
+3. In RGB MoCap, open a project with prepared offline motion. In the left **Stream** tab, choose **Blender** and check the people to send. The default target is **None**. The Stream checkboxes are independent of the **Track** tab's visibility checkboxes.
    People with saved takes stay in the list while their stream skeletons are unavailable. Use **Prepare Stream Previews** to rebuild missing skeletons for the selected result from saved motion. The Stream checkboxes stay selected while the scene refreshes. If a take still needs Motion Correction, apply it in People or choose a result that has been prepared.
 4. In Blender's 3D Viewport, press **N**, open **RGB MoCap > RGB MoCap Bone Stream**, and click **Connect**. The default port is **49168**. Play or scrub the RGB MoCap timeline to update the armatures. The stream is tied to the Blender scene and view layer used when connecting. Returning to them resumes the preview.
 

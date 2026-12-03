@@ -93,12 +93,14 @@ class TimelineSlider(FootLockEditor,QSlider):
         distance, name = min(edges, default=(float("inf"), None))
         return name if distance <= ui_px(8) else None
 
-    def _drag_trim(self, event):
-        frame = self._position(event)
-        if self._trim_drag == "in":
+    def set_trim_edge(self, edge, frame):
+        if edge == "in":
             self.set_clip(min(frame, self.clip_out - self.minimum_clip_frames()), self.clip_out)
         else:
             self.set_clip(self.clip_in, max(frame + 1, self.clip_in + self.minimum_clip_frames()))
+
+    def _drag_trim(self, event):
+        self.set_trim_edge(self._trim_drag, self._position(event))
         self.setValue(self.clip_in if self._trim_drag == "in" else self.clip_out - 1)
 
     def span(self):
@@ -138,7 +140,7 @@ class TimelineSlider(FootLockEditor,QSlider):
     def mousePressEvent(self, event):
         if self._foot_press(event):return
         pos=event.position()
-        if (getattr(self,"contacts_supported",True) and event.button()==Qt.LeftButton and self.contact_summary_y()<=pos.y()<self.contact_detail_y()
+        if (self.object_contact_bounds is None and getattr(self,"contacts_supported",True) and event.button()==Qt.LeftButton and self.contact_summary_y()<=pos.y()<self.contact_detail_y()
                 and self.LEFT<=pos.x()<=self.width()-self.RIGHT):
             self.setFocus(Qt.MouseFocusReason)
             self.setValue(self._position(event))
@@ -234,7 +236,7 @@ class TimelineSlider(FootLockEditor,QSlider):
     def paintEvent(self, _):
         key = (current_appearance(), self.size(), self.devicePixelRatioF(), self.minimum(), self.maximum(), self.view_start,
                self.span(), self.fps, self.has_motion, self.clip_in, self.clip_out,self.contact_revision,self.contact_edit_enabled,self.contact_track_enabled,
-               self.person_color,self.person_name,self.video_track_label,self.contacts_toggle.isChecked(),self.contact_scroll.value(),
+               self.person_color,self.person_name,self.video_track_label,self.contacts_toggle.isChecked(),self.contact_scroll.value(),self.object_contact_bounds,
                (self._foot_drag['foot'],self._foot_drag['index']) if self._foot_drag else None,self._selected_contact)
         if key != self._cache_key:
             ratio = self.devicePixelRatioF()

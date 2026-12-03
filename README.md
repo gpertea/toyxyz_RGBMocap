@@ -5,6 +5,11 @@
 A native Windows app that turns video into editable human animation. Review and
 export motion with AI processing running locally.
 
+[Object tracking and object FBX export](docs/USER_GUIDE.md#object-tracking)
+are experimental. Tracking accuracy is limited, results can be unstable,
+and these features may be removed in a future release.
+The tracker struggles with objects that appear small or move quickly in the video.
+
 ## Sample videos
 
 ### Motion capture
@@ -109,6 +114,7 @@ you use them, after the base installation:
 | PromptHMR | `Setup_PromptHMR.cmd` | [PromptHMR guide](docs/models/PROMPTHMR.md) |
 | FastCam for PromptHMR (optional) | `Setup_FastCam.cmd` or the option in PromptHMR setup | [FastCam setup and sample](docs/models/PROMPTHMR.md#optional-fastcam-world-correction) |
 | GEM-X | `Setup_GEMX.cmd` | [GEM-X guide](docs/models/GEMX.md) |
+| MoSE3 object tracking (experimental) | `Setup_MoSE3.cmd` (source only, reuses ExMR) | [Object Tracking setup](docs/USER_GUIDE.md#object-tracking) |
 | ViDiHand2 (experimental) | `Setup_ViDiHand2.cmd` (requires Git, reuses FlowHMR) | [ViDiHand2 setup and troubleshooting](docs/FIRST_PERSON_ARMS.md#local-runtime-setup) |
 
 MAMMA and PromptHMR require **Visual Studio 2022 C++ Build Tools**, the Windows SDK and
@@ -175,6 +181,7 @@ For scripted reconstruction, export and streaming, see the [command-line guide](
 
 ## Features
 
+- Choose [Motion FPS](docs/USER_GUIDE.md#motion-fps) to use 30 fps by default or preserve source timing in ExMR, FlowHMR and PromptHMR.
 - Optionally use RIFE frame interpolation for videos below 30 fps before offline
   reconstruction. The standard converter is the default. [RIFE setup and usage](docs/USER_GUIDE.md#rife-frame-interpolation)
 
@@ -191,6 +198,7 @@ For scripted reconstruction, export and streaming, see the [command-line guide](
 - Stream motion to UE5 Manny, Quinn or MetaHuman through Unreal Live Link. RGB MoCap Connect can bake a paused take straight to an Unreal Animation Sequence and save a synchronized expression sequence for a Face-enabled MetaHuman. [Prebuilt Windows bundles](docs/UNREAL_LIVE_LINK.md#prebuilt-downloads) · [Bake and Sequencer setup](docs/UNREAL_LIVE_LINK.md#bake-a-connected-take)
 - Preview and correct GEM-X's native SOMA motion, retarget to humanoid characters, and export the Native77 skeleton as FBX or BVH. The Blender bundle includes the evaluated surface and input video.
 - Save side-by-side input video and the current 3D viewport as MP4 with **File > Export Preview...** (offline models).
+- **Pixelate / Hide video** applies only to the on-screen preview and source thumbnails. Tracking and 3D reconstruction use unobscured video frames. [Preview controls](docs/USER_GUIDE.md#people-preview-and-navigation)
 - Inspect source-video/bone alignment in Camera Preview and display saved cameras in 3D, with optional background rotation refinement for FlowHMR/ExMR.
 - Capture hands and camera-driven head motion from first-person video with ViDiHand2. Preview MANO hands, optionally fit arms with IK, and export the first-person skeleton as FBX. [ViDiHand2 guide](docs/FIRST_PERSON_ARMS.md)
 - Save projects with separate results for each AI model.
@@ -203,6 +211,8 @@ For scripted reconstruction, export and streaming, see the [command-line guide](
 1. Select an AI model and prepare its files in **Model Manager**, then use
    **File > Open Video**. For MAMMA, select it before opening synchronized camera
    videos; thumbnails switch the preview and one timeline trim applies to all views.
+   Press `[` or `]` at the playhead to set the trim start or inclusive end.
+   `Alt+[` and `Alt+]` reset each edge. [Timeline trimming](docs/USER_GUIDE.md#trim-the-clip-from-the-timeline)
 2. For ExMR, FlowHMR or GVHMR, optionally use **Find person** to select people.
    Choose **Default** or use [SAM 3.1](docs/models/SAM31.md#track-people) for
    text prompts and click selection.

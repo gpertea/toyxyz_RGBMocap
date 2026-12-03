@@ -107,6 +107,8 @@ class CameraCanvas(VideoView):
         self.frame=source.frame;self.source_size=source.source_size;self.index=source.index;self.update();source.update()
     def paintEvent(self,event):
         super().paintEvent(event)
+        if self.hide_video:
+            return
         painter=QPainter(self);painter.setRenderHint(QPainter.Antialiasing)
         self.tools.paint_overlay(painter,self.image_rect(),self.tools.w.motion_view.show_bones,labels=True)
 
@@ -159,6 +161,7 @@ class CameraTools:
                 and w.motion_view.path is not None and w.motion_view.path.parent==w.project)
 
     def start_edit(self):
+        self.w.end_object_edit(False)
         if not self.can_edit() or self.edit_project is not None:
             return
         w=self.w

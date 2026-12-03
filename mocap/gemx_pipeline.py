@@ -107,6 +107,11 @@ def reconstruct(request, cfg):
     from .rife_video import RECIPE, recipe, convert
     local_start = start - offset
     interpolation = recipe(job.get('interpolation') == RECIPE, source['fps'])
+    # The UI timeline can come from a container-based frame estimate that runs past
+    # the video stream when the audio track is longer. Clamp such small overruns.
+    stream_end = offset + source['duration']
+    if math.isfinite(end) and stream_end < end <= stream_end + .5:
+        end = stream_end
     length = round((end-start)*FPS)
     if (job.get('version') != 1 or not math.isfinite(start) or not math.isfinite(end)
             or not math.isfinite(offset) or not 0 <= local_start < end-offset <= source['duration'] + .002 or not 4 <= length <= 1800
@@ -137,8 +142,9 @@ def reconstruct(request, cfg):
         # The timeline starts at the first video frame. FFmpeg seeks from the container start,
         # which can precede the video when another track begins earlier.
         seek = local_start + seek_offset
+        filters = f'trim=end={end-start:.9f},fps=30:start_time=0,pad=ceil(iw/2)*2:ceil(ih/2)*2'
         command = [executable('ffmpeg'), '-v', 'error', '-nostdin', '-ss', f'{seek:.9f}', '-i', str(video),
-                   '-map', '0:v:0', '-vf', 'fps=30:start_time=0,pad=ceil(iw/2)*2:ceil(ih/2)*2',
+                   '-map', '0:v:0', '-vf', filters,
                    '-frames:v', str(length), '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p',
                    '-threads', '2', '-an', '-movflags', '+faststart', str(clip)]
         if interpolation:

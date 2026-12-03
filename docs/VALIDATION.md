@@ -2,6 +2,61 @@
 
 Historical PEAR results below describe earlier versions. For current real-time tracking, use [RGB MoCap Live](https://github.com/toyxyz/rgbmocap_live).
 
+## Timeline trim shortcuts on Windows (2026-12-03)
+
+- Qt keyboard checks covered all four shortcuts, per-edge reset, inclusive
+  end selection, and focus in a text field. The trim stayed intact while a job
+  was active or no video was loaded.
+- At 120 fps, a keyboard trim retained the 16-frame minimum and selected the
+  correct source timestamps with a nonzero offset. Both Video track handles
+  still worked by mouse at that rate.
+- The 34-test regression run covered playback, video and audio trim boundaries,
+  Original FPS, and timeline contacts. An existing Windows installation copy
+  ran `update.cmd` and retained its model and project fixtures and installed
+  MoSE3 source.
+
+## Video trim bounds and source audio
+
+- Windows checks covered MP4 and MKV with audio extending past the video,
+  a video track with a delayed start, and an MP4 with variable frame timing.
+  The selected first and last source images were checked in prepared clips.
+- MAMMA prepared the same common trim for two video tracks with different
+  start times and frame rates. The Qt timeline restored the saved trim and
+  exported a 19-frame preview with source audio.
+- A delayed-start clip also ran through FlowHMR GPU inference and BVH export.
+  The selected interval produced all 36 frames at 30 fps. RIFE converted the
+  2-second 24 fps fixtures to 60 frames without extending their video tails.
+
+## Original FPS on Windows
+
+Prepared and exported these saved reconstructions with the release candidate.
+The FBX retargeting check imported a target rig in Blender 4.5, baked the
+motion and re-imported the exported character. Blender bundles were reopened
+to check frame ranges and rates, including a MAMMA bundle with three cameras.
+
+| Model | Motion rates checked | Export | Retarget and stream payload |
+| --- | --- | --- | --- |
+| ExMR | 30 and 119.88 fps | FBX, BVH, Blender | Passed |
+| FlowHMR | 30 and 119.88 fps | FBX, BVH, Blender | Passed |
+| PromptHMR | 30 and 59.94 fps | FBX, BVH, Blender | Passed |
+| GVHMR | 30 fps | FBX, BVH, Blender | Passed |
+| MAMMA | 30 fps shared timeline | FBX, BVH, Blender, whole-scene Blender | Passed |
+| GEM-X | 30 fps | FBX, BVH, Blender | Passed with the Native77 rig |
+| ViDiHand2 | 30 fps | FBX | — |
+
+- GPU reconstructions checked ExMR and FlowHMR at 30, 59.94 and 119.88 fps and
+  PromptHMR at 30 and 59.94 fps. At 59.94 fps, the ExMR SimpleVO and FlowHMR
+  VGGT camera trajectories covered the full take. PromptHMR Moving Camera
+  published all 96 camera frames at 60 fps for a two-person take. A one-second
+  fixed shot run in Moving Camera mode provided too few usable SLAM keyframes.
+- The Blender streaming add-on received live poses for the 119.88 fps
+  FlowHMR take and baked all 126 samples. The UE 5.8 sender and its Bake
+  endpoint returned all 126 samples at `120000/1001` fps. The legacy prebuilt
+  sender also installed and started through the current Windows setup route.
+- The Movie Clip controls fit at 1100, 1440 and 1920 window widths at UI
+  scales of 100%, 125%, 150% and 200%. The 3D viewport refresh cap was tested
+  independently of the motion clock.
+
 ## Manual camera adjustment in shared scenes
 
 - The Windows editor exercised camera Apply, Cancel and Reset with one- and
@@ -656,6 +711,29 @@ does not promise transparent rebinding after the provider process restarts.
   the 443-frame clip. The worker preserved the previous People result and
   discarded its partial generation. The allocator caps were tested on the
   RTX 5090.
+
+## SAM 3.1 VRAM optimizations (2026-12-02)
+
+- On Windows with an RTX 5090, prepared a fresh SAM 3.1 overlay from the
+  pinned source and wheels on the verified ExMR base runtime. A second setup
+  pass verified and retained the existing overlay.
+- Ran the production Find person worker for ExMR with two marked people in a
+  180-frame 1080p clip, FlowHMR with automatic single-person discovery and
+  GVHMR with a last-frame marker and reverse propagation. Also checked
+  bidirectional Low Memory tracking, reopening an older People project and
+  reusing the result cache. The saved person IDs, boxes and scores matched the
+  pre-optimization observations in all four direct comparisons.
+- Checked missing and stale overlays, a missing checkpoint and a missed
+  marker. Controlled CUDA allocator limits triggered real out-of-memory
+  errors. The supervisor retried in a fresh Low Memory worker. When the retry
+  succeeded, its observations matched the reference. When both attempts ran
+  out of memory, the previous People result was preserved and the incomplete
+  OOM generations were removed.
+- Kept the standard detector batch at four and postprocessed one frame at a
+  time. At 1080p the two-person bidirectional test used 13.09 GiB of peak
+  PyTorch-reserved VRAM, compared with 16.79 GiB before the changes. Smaller
+  detector batches occasionally changed bounding boxes around overlapping
+  people. The VRAM and CUDA checks use this Windows GPU configuration.
 
 ## Resource Safety control (2026-11-03)
 

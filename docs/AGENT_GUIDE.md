@@ -190,6 +190,8 @@ input. Do not replace the YAML or invalidate motion to add this metadata.
 
 Start with the [model guide index](models/README.md), then [ExMR](models/EXMR.md), [FlowHMR](models/FLOWHMR.md), [GVHMR](models/GVHMR.md), [MAMMA](MAMMA.md), [PromptHMR](models/PROMPTHMR.md) or [GEM-X](models/GEMX.md) for exact setup and controls. The [user guide](USER_GUIDE.md#recorded-processing-time-and-vram) includes observed timings, conditions and VRAM; these are historical measurements, not minimum specifications. FlowHMR has a 5,000-frame per-take limit and available memory may require less. MAMMA retains its 4–1,800-frame common trim and eight-person limits; there is no fixed camera-count maximum. Four-column thumbnails are a layout, not admission control. Do not change numerical precision, temporal context or model settings merely to improve a benchmark.
 
+The [Motion FPS](USER_GUIDE.md#motion-fps) selector defaults to the legacy 30 fps grid. Original FPS validates decoded presentation timestamps, records the exact CFR numerator and denominator, and prepares an independent result for each model and trim. Preserve both workspace result pointers when saving a copy. Keep the 30 fps inference and RIFE paths compatible with existing projects. Test high-FPS live delivery separately from the offline bake, which preserves every sample.
+
 Use **Model Manager** for the selected model and add-ons. Automatic download may fail, especially on Google Drive. Gated models require the user to register, accept upstream terms and obtain files; use **Manual Download...** and **Import...**. Do not handle provider passwords or redistribute licensed weights. Imports validate files; several model receipts tie validity to file size, timestamp and expected hash. If a copied file is not marked ready, import it again rather than assuming it is missing or editing receipts.
 
 ### Installation routes
@@ -202,6 +204,7 @@ Use **Model Manager** for the selected model and add-ons. Automatic download may
 | `Setup_FastCam.cmd` | Optional PromptHMR world optimization | Git on PATH and separate license acceptance. Can also be selected in PromptHMR setup. |
 | `Setup_GEMX.cmd` | Optional GEM-X Windows runtime | Reuses the pinned ExMR CPython and compatible CUDA DLLs, keeps its own inference packages, verifies CUDA. No compiler required. |
 | `Setup_SAM31.cmd` | Optional SAM 3.1 Find person tracker for ExMR, FlowHMR and GVHMR on Windows | Base ExMR profile, Git, internet, upstream terms review and NVIDIA CUDA with native bfloat16. Uses pinned wheels and a separate overlay. |
+| `Setup_MoSE3.cmd` | Optional MoSE3 source for FlowHMR object tracking | Git on PATH and the installed ExMR runtime. SAM 3.1 setup and Model Manager downloads are separate. |
 | `Setup_ViDiHand2.cmd` | Optional first-person tracking source | Installed FlowHMR profile, Git on PATH, Internet access for the source and working CUDA BF16 attention. Checkpoints are managed separately. |
 | `Setup_UnrealStream.cmd` | Optional sender for saved-motion streaming | Matching Win64 prebuilt sender and stock engine BuildId, or a supported installed engine and C++/Windows SDK tools for a local build. |
 | `update.cmd` | Windows `main` source update and base runtime verification | Close the app. Preserve tracked edits and use the setup commands for optional components. |
@@ -278,6 +281,8 @@ tracker implementation, checkpoint, prompt and relevant frame/markers. Preserve
 the previous People result if a prompt or marker fails. Retain source trim
 validation and the nearest valid working frame, including the final frame of a
 high-FPS source. Keep the detector's final forward batch within the trim.
+Preserve detector batching for reproducible tracks. Postprocess each frame
+separately and evict delivered output masks from both propagation directions.
 Resource Mode can offload tracker state and mask caches to CPU RAM. The SAM 3.1
 entry point retries a fast CUDA OOM once in a fresh ExMR process and publishes
 only the completed result. Preserve Resource Safety and retain OOM recovery
@@ -490,7 +495,28 @@ for RIFE. MAMMA keeps a common 30 fps grid for mixed camera rates. See
 5. Edit the fixed foot and hand tracks or expand **Body** to edit its 12 regions, then **Apply Correction**. Pending changes are not applied until then; stale corrected export is blocked. Applying also refreshes linked retargeted characters. Correction and preview do not require fresh AI inference.
 6. Open **File > Export...** and select FBX, BVH or Blender. Use **Export scope** to choose the current take, all takes for checked people, or individual takes through **Choose takes…**. A blocked export lists each affected person and frame range with the cause and next action. FBX and BVH save separate files for separate takes. Blender can also combine the selected takes in one file; MAMMA whole-scene export keeps the original timeline and all calibrated cameras. The BVH profile renames joints in the exported copy when Biped is selected. An optional leading reference frame shifts the exported motion by one frame and follows the FBX A/T reference-pose choice. Character exports have their own FBX/VMD dialog.
 
+Trim shortcuts use the same boundary clamp as the Video track handles. `[` sets
+the start and `]` includes the playhead frame as the end, so the internal
+exclusive end is one frame after the playhead. `Alt+[` and `Alt+]` restore the
+corresponding timeline edge. Keep the minimum duration and the conversion from
+selected frame bounds to source timestamps. See [timeline trimming](USER_GUIDE.md#trim-the-clip-from-the-timeline).
+
 See [the full workflow and controls](USER_GUIDE.md#start-here). Do not confuse viewport toggles, automatic detection and applied motion corrections. No general scene geometry or collision reconstruction is implied.
+
+**Object tracking and object FBX export are experimental and may be removed
+in a future release.** Tracking accuracy is limited, and results can be unstable.
+Objects that appear small or move quickly in the video are particularly difficult to track.
+`Setup_MoSE3.cmd` fetches the pinned source and checks that it imports in ExMR
+Python before publishing it under `third_party/MoSE3`. Keep source setup outside
+`install.cmd` and `update.cmd`. Model Manager handles weights and configuration.
+Use **Track > object context menu > Export Object FBX…**. The shared worker uses
+Blender to export the complete viewport primitive mesh and its committed world
+poses, including saved offsets and active Rod hand fitting. The display
+track interpolates 3D position and rotation across internal tracking gaps
+after any Rod fit. Automatic contacts use the original observations. FBX
+shares the interpolated track, holds edge poses outside that interval and
+retains the object's frame rate. Publish the file only after Blender finishes. Check mesh dimensions and transforms
+after reimport. See [Object Tracking](USER_GUIDE.md#object-tracking).
 
 Contact correction v9 joins free-foot transitions to the final planned root
 and evaluates floor clearance continuously inside the bounded trajectory plan.
@@ -540,6 +566,10 @@ camera mode. Use independently measured belt speed to assess speed accuracy.
 See [the sample previews and measurements](USER_GUIDE.md#treadmill-and-walking-pad-motion).
 
 ### Preview-video export
+
+**Pixelate / Hide video** applies only when drawing workspace previews and
+source thumbnails. Keep the decoded frames unchanged for **Find person**,
+object tracking, 3D reconstruction and preview export.
 
 **File > Export Preview...** saves one MP4 pairing the selected input-camera
 video with the actual current 3D viewport over the timeline trim. Preserve the
